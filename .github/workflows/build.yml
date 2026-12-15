@@ -1,0 +1,32 @@
+
+name: Build Among Us Mod
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Compilar mod
+        run: dotnet build AmongUsVisualMod.csproj -c Release
+
+      - name: Salvar DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: AmongUsVisualMod
+          path: bin/Release/net6.0/*.dll
