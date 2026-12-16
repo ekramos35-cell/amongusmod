@@ -1,3 +1,4 @@
+
 using System;
 using System.Reflection;
 using BepInEx;
@@ -8,7 +9,7 @@ namespace AmongUsVisualMod
     [BepInPlugin(
         "com.ekramos35.amongusvisualmod",
         "Among Us Visual Mod",
-        "0.2.0"
+        "0.3.0"
     )]
     [BepInProcess("Among Us.exe")]
     public class AmongUsVisualModPlugin : BasePlugin
@@ -16,9 +17,18 @@ namespace AmongUsVisualMod
         public override void Load()
         {
             Log.LogInfo("Among Us Visual Mod carregado.");
-            Log.LogInfo("Modo de diagnóstico: procurando componentes da barra de tarefas.");
+            Log.LogInfo("Diagnóstico específico dos componentes da interface.");
 
-            int matches = 0;
+            string[] targets =
+            {
+                "TaskPanelBehaviour",
+                "ProgressTracker",
+                "HudManager",
+                "MapTaskOverlay",
+                "ProgressBar"
+            };
+
+            int found = 0;
 
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -32,9 +42,8 @@ namespace AmongUsVisualMod
                 {
                     types = ex.Types;
                 }
-                catch (Exception ex)
+                catch
                 {
-                    Log.LogDebug("Não foi possível ler assembly " + assembly.GetName().Name + ": " + ex.Message);
                     continue;
                 }
 
@@ -43,21 +52,51 @@ namespace AmongUsVisualMod
 
                 foreach (Type type in types)
                 {
-                    if (type == null || string.IsNullOrEmpty(type.FullName))
+                    if (type == null)
                         continue;
 
-                    string typeName = type.FullName;
-                    bool taskRelated =
-                        typeName.IndexOf("Task", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        typeName.IndexOf("Progress", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool match = false;
 
-                    if (!taskRelated)
+                    foreach (string target in targets)
+                    {
+                        if (type.Name == target)
+                        {
+                            match = true;
+                            break;
+                        }
+                    }
+
+                    if (!match)
                         continue;
 
-                    string memberNames = "";
+                    found++;
+
+                    Log.LogInfo("========== COMPONENTE: " + type.FullName + " ==========");
 
                     try
                     {
+                        foreach (FieldInfo field in type.GetFields(
+                            BindingFlags.Public |
+                            BindingFlags.NonPublic |
+                            BindingFlags.Instance |
+                            BindingFlags.Static |
+                            BindingFlags.DeclaredOnly))
+                        {
+                            Log.LogInfo("[FIELD] " + field.FieldType.Name +
+                                " " + field.Name);
+                        }
+
+                        foreach (PropertyInfo property in type.GetProperties(
+                            BindingFlags.Public |
+                            BindingFlags.NonPublic |
+                            BindingFlags.Instance |
+                            BindingFlags.Static |
+                            BindingFlags.DeclaredOnly))
+                        {
+                            Log.LogInfo("[PROPERTY] " + property.PropertyType.Name +
+                                " " + property.Name);
+                        }
+
                         foreach (MethodInfo method in type.GetMethods(
                             BindingFlags.Public |
                             BindingFlags.NonPublic |
@@ -65,30 +104,17 @@ namespace AmongUsVisualMod
                             BindingFlags.Static |
                             BindingFlags.DeclaredOnly))
                         {
-                            string methodName = method.Name;
-
-                            if (methodName.IndexOf("Task", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                methodName.IndexOf("Progress", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                methodName.IndexOf("Bar", StringComparison.OrdinalIgnoreCase) >= 0)
-                            {
-                                memberNames += methodName + "; ";
-                            }
+                            Log.LogInfo("[METHOD] " + method.Name);
                         }
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        // Alguns tipos IL2CPP não permitem reflexão completa.
+                        Log.LogWarning("Erro ao ler componente: " + ex.Message);
                     }
-
-                    Log.LogInfo("[TASK-CANDIDATE] " + typeName +
-                        (memberNames.Length > 0 ? " | Métodos: " + memberNames : ""));
-
-                    matches++;
                 }
             }
 
-            Log.LogInfo("Diagnóstico concluído. Tipos candidatos encontrados: " + matches);
-            Log.LogInfo("Envie o arquivo BepInEx/LogOutput.log para identificar o componente correto.");
+            Log.LogInfo("Diagnóstico concluído. Componentes encontrados: " + found);
         }
     }
 }
